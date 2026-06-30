@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>锂点倒推电池成本计算器</title>
+    <style>
+        :root {
+            --primary-color: #2563eb;
+            --bg-color: #f8fafc;
+            --card-bg: #ffffff;
+            --text-main: #1e293b;
+            --text-sub: #64748b;
+            --border-color: #e2e8f0;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            line-height: 1.6;
+            padding: 20px;
+        }
+
+        .container { max-width: 960px; margin: 0 auto; }
+
+        header { text-align: center; margin-bottom: 30px; }
+        h1 { font-size: 24px; margin-bottom: 8px; }
+        p.subtitle { color: var(--text-sub); font-size: 14px; }
+
+        .params-section {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 24px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+            border: 1px solid var(--border-color);
+            margin-bottom: 20px;
+        }
+
+        .params-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 14px;
+        }
+
+        .param-item label {
+            display: block;
+            font-size: 12px;
+            color: var(--text-sub);
+            margin-bottom: 4px;
+        }
+
+        .param-item input {
+            width: 100%;
+            padding: 8px 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            font-size: 14px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .param-item input:focus { border-color: var(--primary-color); }
+
+        .param-group-title {
+            grid-column: 1 / -1;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-main);
+            margin-top: 8px;
+            margin-bottom: -4px;
+            padding-bottom: 4px;
+            border-bottom: 1px dashed var(--border-color);
+        }
+
+        .param-group-title:first-child { margin-top: 0; }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 24px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+            border: 1px solid var(--border-color);
+        }
+
+        .card-title {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 20px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .tag { font-size: 12px; padding: 2px 8px; border-radius: 4px; color: white; }
+        .tag-futures { background-color: #3b82f6; }
+        .tag-spot { background-color: #10b981; }
+
+        .form-group { margin-bottom: 16px; }
+        
+        label { display: block; font-size: 13px; color: var(--text-sub); margin-bottom: 6px; }
+
+        input[type="number"] {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            font-size: 15px;
+            transition: border-color 0.2s;
+            outline: none;
+        }
+
+        input[type="number"]:focus { border-color: var(--primary-color); }
+
+        .result-box { background: #f1f5f9; border-radius: 8px; padding: 16px; margin-top: 20px; }
+
+        .result-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 0;
+        }
+
+        .result-item:not(:last-child) { border-bottom: 1px dashed #cbd5e1; }
+
+        .result-label { font-size: 13px; color: var(--text-sub); }
+        .result-value { font-size: 18px; font-weight: 700; color: var(--text-main); }
+        .unit { font-size: 12px; font-weight: 400; color: var(--text-sub); margin-left: 2px; }
+
+        .formula-note {
+            font-size: 12px;
+            color: var(--text-sub);
+            background: #fffbeb;
+            padding: 12px;
+            border-radius: 8px;
+            margin-top: 12px;
+            border-left: 3px solid #f59e0b;
+        }
+
+        .batch-section {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 24px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+            border: 1px solid var(--border-color);
+        }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 14px; }
+
+        th, td { padding: 12px; text-align: right; border-bottom: 1px solid var(--border-color); }
+
+        th { background: #f8fafc; font-weight: 600; text-align: center; color: var(--text-sub); }
+        
+        td:first-child, th:first-child { text-align: left; }
+        
+        tr.total-row td { font-weight: 700; background: #f1f5f9; border-top: 2px solid var(--border-color); }
+
+        @media (max-width: 640px) {
+            .grid { grid-template-columns: 1fr; }
+            .params-grid { grid-template-columns: repeat(2, 1fr); }
+            h1 { font-size: 20px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🔋 锂点倒推电池成本计算器</h1>
+            <p class="subtitle">基于碳酸锂期/现货价格 · 实时测算锂点与电池成本</p>
+        </header>
+
+        <!-- ✅ 可调参数面板 -->
+        <div class="params-section">
+            <div class="card-title">⚙️ 可调参数设置</div>
+            <div class="params-grid">
+                <div class="param-group-title">💰 价格与系数</div>
+                <div class="param-item">
+                    <label>期货贴水 (元)</label>
+                    <input type="number" id="paramPremium" value="30000" oninput="calculate()">
+                </div>
+                <div class="param-item">
+                    <label>期货折扣</label>
+                    <input type="number" id="paramFuturesDiscount" value="0.92" step="0.01" oninput="calculate()">
+                </div>
+                <div class="param-item">
+                    <label>现货折扣</label>
+                    <input type="number" id="paramSpotDiscount" value="0.78" step="0.01" oninput="calculate()">
+                </div>
+                <div class="param-item">
+                    <label>除数</label>
+                    <input type="number" id="paramDivisor" value="18.79" step="0.01" oninput="calculate()">
+                </div>
+                <div class="param-item">
+                    <label>黑粉系数</label>
+                    <input type="number" id="paramBlackMultiplier" value="2.8" step="0.1" oninput="calculate()">
+                </div>
+                <div class="param-item">
+                    <label>铜粉单价 (元/吨)</label>
+                    <input type="number" id="paramCopperPrice" value="98000" oninput="calculate()">
+                </div>
+                <div class="param-item">
+                    <label>铝粉单价 (元/吨)</label>
+                    <input type="number" id="paramAluminumPrice" value="12000" oninput="calculate()">
+                </div>
+                <div class="param-item">
+                    <label>加工成本 (元/吨)</label>
+                    <input type="number" id="paramProcessingCost" value="1680" oninput="calculate()">
+                </div>
+
+                <div class="param-group-title">📦 100吨原料产出 (吨)</div>
+                <div class="param-item">
+                    <label>黑粉产出</label>
+                    <input type="number" id="paramBlackOutput" value="63" step="0.1" oninput="calculate()">
+                </div>
+                <div class="param-item">
+                    <label>铜粉产出</label>
+                    <input type="number" id="paramCopperOutput" value="6" step="0.1" oninput="calculate()">
+                </div>
+                <div class="param-item">
+                    <label>铝粉产出</label>
+                    <input type="number" id="paramAluminumOutput" value="5" step="0.1" oninput="calculate()">
+                </div>
+            </div>
+        </div>
+
+        <div class="grid">
+            <!-- 期货计算卡片 -->
+            <div class="card">
+                <div class="card-title">
+                    <span class="tag tag-futures">期货</span>
+                    广期所碳酸锂主连
+                </div>
+                
+                <div class="form-group">
+                    <label>碳酸锂期货结算价 (元/吨)</label>
+                    <input type="number" id="futuresPrice" value="150760" oninput="calculate()">
+                </div>
+
+                <div class="formula-note" id="futuresFormulaNote"></div>
+
+                <div class="result-box">
+                    <div class="result-item">
+                        <span class="result-label">对应锂点价格</span>
+                        <span class="result-value" id="futuresLithiumPoint">--<span class="unit">元</span></span>
+                    </div>
+                    <div class="result-item">
+                        <span class="result-label">对应电池成本</span>
+                        <span class="result-value" id="futuresBatteryCost">--<span class="unit">元/吨</span></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 现货计算卡片 -->
+            <div class="card">
+                <div class="card-title">
+                    <span class="tag tag-spot">现货</span>
+                    SMM工业级碳酸锂
+                </div>
+                
+                <div class="form-group">
+                    <label>碳酸锂现货价 (元/吨)</label>
+                    <input type="number" id="spotPrice" value="152500" oninput="calculate()">
+                </div>
+
+                <div class="formula-note" id="spotFormulaNote"></div>
+
+                <div class="result-box">
+                    <div class="result-item">
+                        <span class="result-label">对应锂点价格</span>
+                        <span class="result-value" id="spotLithiumPoint">--<span class="unit">元</span></span>
+                    </div>
+                    <div class="result-item">
+                        <span class="result-label">对应电池成本</span>
+                        <span class="result-value" id="spotBatteryCost">--<span class="unit">元/吨</span></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 100吨批量测算 -->
+        <div class="batch-section">
+            <div class="card-title">📦 100吨电池原料产品价值明细</div>
+            <p style="font-size:13px; color:var(--text-sub); margin-bottom:12px;" id="batchSubtitle"></p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>产品</th>
+                        <th>产出(吨)</th>
+                        <th>期货单价(元/吨)</th>
+                        <th>期货价值(元)</th>
+                        <th>现货单价(元/吨)</th>
+                        <th>现货价值(元)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td id="blackPowderLabel">黑粉</td>
+                        <td id="batchBlackOutputDisplay">63</td>
+                        <td id="batchFuturesBlackPrice">--</td>
+                        <td id="batchFuturesBlackValue">--</td>
+                        <td id="batchSpotBlackPrice">--</td>
+                        <td id="batchSpotBlackValue">--</td>
+                    </tr>
+                    <tr>
+                        <td>铜粉</td>
+                        <td id="batchCopperOutputDisplay">6</td>
+                        <td id="batchCopperPriceDisplay">--</td>
+                        <td id="batchFuturesCopperValue">--</td>
+                        <td id="batchSpotCopperPriceDisplay">--</td>
+                        <td id="batchSpotCopperValue">--</td>
+                    </tr>
+                    <tr>
+                        <td>铝粉</td>
+                        <td id="batchAluminumOutputDisplay">5</td>
+                        <td id="batchAluminumPriceDisplay">--</td>
+                        <td id="batchFuturesAluminumValue">--</td>
+                        <td id="batchSpotAluminumPriceDisplay">--</td>
+                        <td id="batchSpotAluminumValue">--</td>
+                    </tr>
+                    <tr class="total-row">
+                        <td>产品价值合计</td>
+                        <td id="batchTotalOutputDisplay">74</td>
+                        <td>-</td>
+                        <td id="batchFuturesTotalValue">--</td>
+                        <td>-</td>
+                        <td id="batchSpotTotalValue">--</td>
+                    </tr>
+                    <tr class="total-row" style="background:#dbeafe;">
+                        <td id="finalCostLabel">✅ 电池成本</td>
+                        <td>-</td>
+                        <td>-</td>
+                        <td id="batchFuturesFinalCost" style="color:#2563eb;font-size:16px;">--</td>
+                        <td>-</td>
+                        <td id="batchSpotFinalCost" style="color:#10b981;font-size:16px;">--</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        function formatNum(num) {
+            if (isNaN(num) || !isFinite(num)) return '--';
+            return num.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        function getParams() {
+            return {
+                premium: parseFloat(document.getElementById('paramPremium').value) || 0,
+                futuresDiscount: parseFloat(document.getElementById('paramFuturesDiscount').value) || 0,
+                spotDiscount: parseFloat(document.getElementById('paramSpotDiscount').value) || 0,
+                processingCost: parseFloat(document.getElementById('paramProcessingCost').value) || 0,
+                copperPrice: parseFloat(document.getElementById('paramCopperPrice').value) || 0,
+                aluminumPrice: parseFloat(document.getElementById('paramAluminumPrice').value) || 0,
+                blackMultiplier: parseFloat(document.getElementById('paramBlackMultiplier').value) || 0,
+                divisor: parseFloat(document.getElementById('paramDivisor').value) || 1,
+                blackOutput: parseFloat(document.getElementById('paramBlackOutput').value) || 0,
+                copperOutput: parseFloat(document.getElementById('paramCopperOutput').value) || 0,
+                aluminumOutput: parseFloat(document.getElementById('paramAluminumOutput').value) || 0
+            };
+        }
+
+        function calculate() {
+            const p = getParams();
+            const futuresPrice = parseFloat(document.getElementById('futuresPrice').value) || 0;
+            const spotPrice = parseFloat(document.getElementById('spotPrice').value) || 0;
+            const batchBase = 100;
+
+            // === 动态更新公式提示 ===
+            document.getElementById('futuresFormulaNote').innerHTML =
+                `💡 锂点 = (期货价 - ${formatNum(p.premium)}) ÷ ${p.divisor} × ${p.futuresDiscount}<br>` +
+                `💡 黑粉单价 = 锂点 × ${p.blackMultiplier}<br>` +
+                `💡 电池成本 = 产品总价值 ÷ 100 - ${formatNum(p.processingCost)}`;
+
+            document.getElementById('spotFormulaNote').innerHTML =
+                `💡 锂点 = 现货价 ÷ ${p.divisor} × ${p.spotDiscount}<br>` +
+                `💡 黑粉单价 = 锂点 × ${p.blackMultiplier}<br>` +
+                `💡 电池成本 = 产品总价值 ÷ 100 - ${formatNum(p.processingCost)}`;
+
+            document.getElementById('blackPowderLabel').textContent = `黑粉 (锂点×${p.blackMultiplier})`;
+            document.getElementById('finalCostLabel').textContent = `✅ 电池成本 (÷100-${formatNum(p.processingCost)})`;
+            document.getElementById('batchSubtitle').textContent =
+                `产出：黑粉${p.blackOutput}吨 | 铜粉${p.copperOutput}吨 | 铝粉${p.aluminumOutput}吨  |  加工成本: ${formatNum(p.processingCost)}元/吨`;
+
+            // === 期货侧计算 ===
+            const futuresLithiumPoint = ((futuresPrice - p.premium) / p.divisor) * p.futuresDiscount;
+            const futuresBlackPrice = futuresLithiumPoint * p.blackMultiplier;
+
+            const fBlackValue = futuresBlackPrice * p.blackOutput;
+            const fCopperValue = p.copperPrice * p.copperOutput;
+            const fAluminumValue = p.aluminumPrice * p.aluminumOutput;
+            const fTotalProductValue = fBlackValue + fCopperValue + fAluminumValue;
+            const futuresBatteryCost = (fTotalProductValue / batchBase) - p.processingCost;
+
+            // === 现货侧计算 ===
+            const spotLithiumPoint = (spotPrice / p.divisor) * p.spotDiscount;
+            const spotBlackPrice = spotLithiumPoint * p.blackMultiplier;
+
+            const sBlackValue = spotBlackPrice * p.blackOutput;
+            const sCopperValue = p.copperPrice * p.copperOutput;
+            const sAluminumValue = p.aluminumPrice * p.aluminumOutput;
+            const sTotalProductValue = sBlackValue + sCopperValue + sAluminumValue;
+            const spotBatteryCost = (sTotalProductValue / batchBase) - p.processingCost;
+
+            // === 更新卡片结果 ===
+            document.getElementById('futuresLithiumPoint').innerHTML = formatNum(futuresLithiumPoint) + '<span class="unit">元</span>';
+            document.getElementById('futuresBatteryCost').innerHTML = formatNum(futuresBatteryCost) + '<span class="unit">元/吨</span>';
+
+            document.getElementById('spotLithiumPoint').innerHTML = formatNum(spotLithiumPoint) + '<span class="unit">元</span>';
+            document.getElementById('spotBatteryCost').innerHTML = formatNum(spotBatteryCost) + '<span class="unit">元/吨</span>';
+
+            // === 更新表格明细 ===
+            // 产出重量
+            document.getElementById('batchBlackOutputDisplay').textContent = formatNum(p.blackOutput);
+            document.getElementById('batchCopperOutputDisplay').textContent = formatNum(p.copperOutput);
+            document.getElementById('batchAluminumOutputDisplay').textContent = formatNum(p.aluminumOutput);
+            document.getElementById('batchTotalOutputDisplay').textContent = formatNum(p.blackOutput + p.copperOutput + p.aluminumOutput);
+
+            // 黑粉
+            document.getElementById('batchFuturesBlackPrice').textContent = formatNum(futuresBlackPrice);
+            document.getElementById('batchFuturesBlackValue').textContent = formatNum(fBlackValue);
+            document.getElementById('batchSpotBlackPrice').textContent = formatNum(spotBlackPrice);
+            document.getElementById('batchSpotBlackValue').textContent = formatNum(sBlackValue);
+
+            // 铜粉
+            document.getElementById('batchCopperPriceDisplay').textContent = formatNum(p.copperPrice);
+            document.getElementById('batchFuturesCopperValue').textContent = formatNum(fCopperValue);
+            document.getElementById('batchSpotCopperPriceDisplay').textContent = formatNum(p.copperPrice);
+            document.getElementById('batchSpotCopperValue').textContent = formatNum(sCopperValue);
+
+            // 铝粉
+            document.getElementById('batchAluminumPriceDisplay').textContent = formatNum(p.aluminumPrice);
+            document.getElementById('batchFuturesAluminumValue').textContent = formatNum(fAluminumValue);
+            document.getElementById('batchSpotAluminumPriceDisplay').textContent = formatNum(p.aluminumPrice);
+            document.getElementById('batchSpotAluminumValue').textContent = formatNum(sAluminumValue);
+
+            // 合计与最终成本
+            document.getElementById('batchFuturesTotalValue').textContent = formatNum(fTotalProductValue);
+            document.getElementById('batchSpotTotalValue').textContent = formatNum(sTotalProductValue);
+
+            document.getElementById('batchFuturesFinalCost').textContent = formatNum(futuresBatteryCost) + ' 元/吨';
+            document.getElementById('batchSpotFinalCost').textContent = formatNum(spotBatteryCost) + ' 元/吨';
+        }
+
+        window.addEventListener('DOMContentLoaded', calculate);
+    </script>
+</body>
+</html>
